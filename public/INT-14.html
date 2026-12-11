@@ -724,6 +724,9 @@ document.addEventListener('DOMContentLoaded', function () {
   var initialProfile = params.get('profile') || '';
   var routeMode = params.get('destino') === 'general' ? 'general' : (initialProfile || params.get('tecnico') ? 'specific' : 'general');
   var routeRadios = Array.from(document.querySelectorAll('input[name="vr-request-destination"]'));
+  // vecired.js restaura el borrador antes de que existan estos listeners; se respeta esa elección si la URL no fija el destino.
+  var restoredRoute = routeRadios.find(function (radio) { return radio.checked; });
+  if (restoredRoute && !params.get('destino') && !initialProfile && !params.get('tecnico')) routeMode = restoredRoute.value;
   var professionalSelect = document.getElementById('vr-specific-professional');
   var professionalWrap = document.getElementById('vr-specific-professional-wrap');
   var destinationStatus = document.getElementById('vr-request-destination-status');
@@ -747,7 +750,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     updatePublishButton();
   }
-  routeRadios.forEach(function (radio) { radio.addEventListener('change', function () { routeMode = radio.value; updateDestinationUI(); }); });
+  routeRadios.forEach(function (radio) { radio.addEventListener('change', function () { if (!radio.checked) return; routeMode = radio.value; updateDestinationUI(); }); });
   if (professionalSelect) professionalSelect.addEventListener('change', function () {
     var professional = selectedProfessional();
     if (professional) {
@@ -1354,7 +1357,7 @@ document.addEventListener('DOMContentLoaded', function () {
   textarea.addEventListener('input', function(){ textarea.dataset.userEdited='true'; });
   updateCounter();
   refreshCategory();
-  updatePublishButton();
+  updateDestinationUI();
 });
 </script>
 

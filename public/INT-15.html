@@ -124,7 +124,7 @@
             Buscando técnicos verificados cerca de tu ubicación...
           </h2>
 <p class="font-body-md text-body-md text-on-primary-container">
-            Nuestro sistema distribuye tu requerimiento únicamente a especialistas que se encuentran a menos de 3 km y cuentan con credenciales vecinales aprobadas.
+            Nuestro sistema distribuye tu requerimiento únicamente a especialistas que se encuentran a menos de <span id="vr-radar-radius">3 km</span> y cuentan con credenciales vecinales aprobadas.
           </p>
 <div class="mt-space-xs flex flex-wrap items-center justify-center lg:justify-start gap-space-xs">
 <div class="inline-flex items-center gap-space-2xs bg-tertiary-container/90 px-space-sm py-1 rounded-full text-secondary-fixed">
@@ -554,7 +554,7 @@
   }
 
   var radio=Number(pick('radio'));
-  if(radio>0){ var km=radio/1000; setText('vr-sum-radius','Radio: '+(Number.isInteger(km)?km:km.toFixed(1)).toString().replace('.',',')+' km'); }
+  if(radio>0){ var km=radio/1000; var kmLabel=(Number.isInteger(km)?km:km.toFixed(1)).toString().replace('.',',')+' km'; setText('vr-sum-radius','Radio: '+kmLabel); setText('vr-radar-radius',kmLabel); }
 
   var presupuesto=pick('presupuesto');
   if(presupuesto){
