@@ -1100,13 +1100,23 @@ document.addEventListener('DOMContentLoaded', function () {
     if(initialTime) markTime(initialTime);
     selectable(timeCards,function(card){
       markTime(card);
-      selectedTime=card.innerText.replace(/\s+/g,' ').trim();updatePublishButton();
+      var timeTitle=card.querySelector('.text-xs.font-bold'), timeRange=card.querySelector('.text-\\[11px\\]');
+      selectedTime=timeTitle&&timeRange ? cleanText(timeTitle)+' ('+compactRange(cleanText(timeRange))+')' : cleanText(card);
+      updatePublishButton();
     });
+    function cleanText(el){ return el.textContent.replace(/\s+/g,' ').trim(); }
+    function compactRange(text){ return text.replace(/\s*[–-]\s*/g,'–'); }
     var budgetCards = grids[2] ? Array.from(grids[2].children) : [];
     selectable(budgetCards,function(card){
       budgetCards.forEach(function(c){c.classList.remove('border-2','border-primary','bg-surface-subtle');c.classList.add('border','border-slate-200','bg-white');});
       card.classList.remove('border','border-slate-200','bg-white');card.classList.add('border-2','border-primary','bg-surface-subtle');
-      selectedBudget=card.innerText.replace(/\s+/g,' ').trim();updatePublishButton();
+      var budgetLabel=card.querySelector('.tracking-wider'), budgetValue=card.querySelector('.text-sm.font-extrabold');
+      if(budgetLabel&&budgetValue){
+        var label=cleanText(budgetLabel).toLowerCase(), amount=compactRange(cleanText(budgetValue));
+        label=label.charAt(0).toUpperCase()+label.slice(1);
+        selectedBudget=/^\$/.test(amount) ? label+': '+amount+' CLP' : label+': '+amount;
+      } else selectedBudget=cleanText(card);
+      updatePublishButton();
     });
   }
 
