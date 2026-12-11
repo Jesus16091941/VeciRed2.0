@@ -429,6 +429,82 @@
   document.getElementById('cerrarGarantiaCruz').addEventListener('click', cerrarGarantia);
   modalGarantia.addEventListener('click', (e) => { if (e.target === modalGarantia) cerrarGarantia(); });
 })();</script>
+<script>(() => {
+  // Accesibilidad con teclado: iconos decorativos, diálogos y menú de categorías.
+  document.querySelectorAll('.material-symbols-outlined, .material-icons').forEach((i) => i.setAttribute('aria-hidden', 'true'));
+
+  const focusables = (root) => Array.from(root.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'))
+    .filter((el) => el.offsetParent !== null);
+  const isOpen = (m) => getComputedStyle(m).display !== 'none';
+
+  [['modalComoFunciona', 'btnComoFunciona'], ['modalGarantia', 'btnGarantia']].forEach(([modalId, triggerId]) => {
+    const modal = document.getElementById(modalId);
+    const trigger = document.getElementById(triggerId);
+    if (!modal || !trigger) return;
+    const card = modal.querySelector('.modal-card') || modal;
+    const heading = card.querySelector('h2, h3');
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    if (heading) {
+      heading.id = heading.id || modalId + 'Titulo';
+      card.setAttribute('aria-labelledby', heading.id);
+    }
+    card.querySelectorAll('button').forEach((b) => {
+      if (b.textContent.trim() === '×') b.setAttribute('aria-label', 'Cerrar');
+    });
+    trigger.setAttribute('aria-haspopup', 'dialog');
+
+    let wasOpen = false;
+    new MutationObserver(() => {
+      const open = isOpen(modal);
+      if (open && !wasOpen) {
+        const first = focusables(card).find((b) => b.getAttribute('aria-label') !== 'Cerrar') || focusables(card)[0];
+        if (first) first.focus();
+      } else if (!open && wasOpen) {
+        trigger.focus();
+      }
+      wasOpen = open;
+    }).observe(modal, { attributes: true, attributeFilter: ['style', 'class'] });
+
+    modal.addEventListener('keydown', (e) => {
+      if (!isOpen(modal)) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        modal.style.display = 'none';
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const items = focusables(card);
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+  });
+
+  const btnCategorias = document.getElementById('btnCategorias');
+  const dropdown = document.getElementById('dropdownCategorias');
+  if (btnCategorias && dropdown) {
+    dropdown.id = dropdown.id || 'dropdownCategorias';
+    btnCategorias.setAttribute('aria-haspopup', 'true');
+    btnCategorias.setAttribute('aria-controls', dropdown.id);
+    const sync = () => btnCategorias.setAttribute('aria-expanded', dropdown.classList.contains('hidden') ? 'false' : 'true');
+    sync();
+    new MutationObserver(sync).observe(dropdown, { attributes: true, attributeFilter: ['class'] });
+    const closeMenu = (returnFocus) => {
+      if (dropdown.classList.contains('hidden')) return;
+      dropdown.classList.add('hidden');
+      if (returnFocus) btnCategorias.focus();
+    };
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && (dropdown.contains(document.activeElement) || document.activeElement === btnCategorias)) closeMenu(true);
+    });
+    dropdown.parentElement.addEventListener('focusout', (e) => {
+      if (!dropdown.parentElement.contains(e.relatedTarget)) closeMenu(false);
+    });
+  }
+})();</script>
 <script>
 (function(){
   var params=new URLSearchParams(window.location.search);

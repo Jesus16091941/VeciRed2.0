@@ -165,18 +165,18 @@
 <!-- LEFT COLUMN: Main Form (8 cols) -->
 <div class="lg:col-span-8 space-y-6">
 <!-- Urgency Alert Banner (Interactive Toggle) -->
-<div class="bg-gradient-to-r from-red-50 to-rose-50 border border-red-200 rounded-2xl p-4 sm:p-5 shadow-sm transition-all duration-200 hover:border-red-300">
+<div id="urgencyBanner" class="bg-gradient-to-r from-red-50 to-rose-50 border border-red-200 rounded-2xl p-4 sm:p-5 shadow-sm transition-all duration-200 hover:border-red-300">
 <div class="flex items-start sm:items-center justify-between gap-4">
 <div class="flex items-center gap-3.5">
-<div class="w-10 h-10 rounded-xl bg-red-100 border border-red-200 text-red-600 flex items-center justify-center text-lg shrink-0">
-<i class="fa-solid fa-bell-concierge animate-bounce"></i>
+<div id="urgencyIconBox" class="w-10 h-10 rounded-xl bg-red-100 border border-red-200 text-red-600 flex items-center justify-center text-lg shrink-0" aria-hidden="true">
+<i id="urgencyIcon" class="fa-solid fa-bell-concierge animate-bounce"></i>
 </div>
 <div>
-<div class="flex items-center gap-2">
-<h3 class="text-sm sm:text-base font-bold text-red-900">Modo Urgencia: Atención Inmediata Hoy</h3>
-<span class="px-2 py-0.5 bg-red-600 text-white rounded text-[10px] font-extrabold uppercase tracking-wider">Prioridad Alta</span>
+<div class="flex items-center gap-2 flex-wrap">
+<h3 id="urgencyTitle" class="text-sm sm:text-base font-bold text-red-900">Modo Urgencia: Atención Inmediata Hoy</h3>
+<span id="urgencyBadge" class="px-2 py-0.5 bg-red-600 text-white rounded text-[10px] font-extrabold uppercase tracking-wider">Prioridad Alta</span>
 </div>
-<p class="text-xs text-red-700 mt-0.5">
+<p id="urgencyDesc" class="text-xs text-red-700 mt-0.5" aria-live="polite">
                   Notifica inmediatamente a técnicos de guardia dentro de 1 a 3 km. Tiempo de respuesta estimado: &lt; 15 min.
                 </p>
 </div>
@@ -977,12 +977,33 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // Urgencia: el estado del interruptor cambia el texto explicativo y el botón de publicación.
   if (urgencyToggle) {
+    var applyUrgencyState = function () {
+      var on = urgencyToggle.checked;
+      var swap = function (el, onCls, offCls) {
+        if (!el) return;
+        onCls.split(' ').forEach(function (c) { el.classList.toggle(c, on); });
+        offCls.split(' ').forEach(function (c) { el.classList.toggle(c, !on); });
+      };
+      swap(document.getElementById('urgencyBanner'), 'from-red-50 to-rose-50 border-red-200 hover:border-red-300', 'from-slate-50 to-white border-slate-200 hover:border-slate-300');
+      swap(document.getElementById('urgencyIconBox'), 'bg-red-100 border-red-200 text-red-600', 'bg-slate-100 border-slate-200 text-slate-500');
+      swap(document.getElementById('urgencyIcon'), 'fa-bell-concierge animate-bounce', 'fa-calendar-check');
+      swap(document.getElementById('urgencyTitle'), 'text-red-900', 'text-slate-900');
+      swap(document.getElementById('urgencyBadge'), 'bg-red-600 text-white', 'bg-slate-200 text-slate-700');
+      swap(document.getElementById('urgencyDesc'), 'text-red-700', 'text-slate-600');
+      var title = document.getElementById('urgencyTitle');
+      var badge = document.getElementById('urgencyBadge');
+      var desc = document.getElementById('urgencyDesc');
+      if (title) title.textContent = on ? 'Modo Urgencia: Atención Inmediata Hoy' : 'Solicitud programada: atención según disponibilidad';
+      if (badge) badge.textContent = on ? 'Prioridad Alta' : 'Prioridad Normal';
+      if (desc) desc.textContent = on
+        ? 'Notifica inmediatamente a técnicos de guardia dentro de 1 a 3 km. Tiempo de respuesta estimado: < 15 min.'
+        : 'Los técnicos responderán según la fecha y franja horaria que elijas. Activa el interruptor si necesitas atención inmediata.';
+    };
     urgencyToggle.addEventListener('change', function () {
-      var banner = urgencyToggle.closest('section') || urgencyToggle.parentElement.parentElement;
-      var title = Array.from(document.querySelectorAll('h3')).find(function (h) { return /Modo Urgencia|Solicitud programada/.test(h.textContent); });
-      if (title) title.textContent = urgencyToggle.checked ? 'Modo Urgencia: Atención Inmediata Hoy' : 'Solicitud programada: atención según disponibilidad';
+      applyUrgencyState();
       updatePublishButton();
     });
+    applyUrgencyState();
   }
 
   // Archivos reales: selección, arrastrar/soltar, vista previa local y eliminación.
