@@ -880,7 +880,8 @@ document.addEventListener('DOMContentLoaded', function () {
       button.textContent = suggestions[index];
       button.onclick = function () {
         textarea.value = suggestions[index] + '. Necesito una revisión lo antes posible.';
-        manualCategory = false;
+        // Cada sugerencia pertenece a la categoría mostrada: elegirla la confirma en vez de volver a detectar por texto.
+        if (quickSuggestions[category]) { currentCategory = category; manualCategory = true; }
         updateCounter();
         refreshCategory();
       };
