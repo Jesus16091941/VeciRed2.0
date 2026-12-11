@@ -183,8 +183,8 @@
 </div>
 <!-- Toggle Switch -->
 <label class="relative inline-flex items-center cursor-pointer shrink-0">
-<input checked="" class="sr-only peer" id="urgencyToggle" type="checkbox"/>
-<div class="w-13 h-7 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[3px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-red-600"></div>
+<input checked="" class="sr-only peer" id="urgencyToggle" type="checkbox" aria-label="Activar Modo Urgencia"/>
+<div class="relative w-12 h-7 bg-slate-200 rounded-full peer peer-focus-visible:ring-2 peer-focus-visible:ring-red-600 peer-focus-visible:ring-offset-2 peer-checked:after:translate-x-5 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[3px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-red-600"></div>
 </label>
 </div>
 </div>
@@ -442,11 +442,10 @@
 <i class="fa-solid fa-cloud-sun text-sm"></i>
 </div>
 <div>
-<div class="text-xs font-bold text-primary">Tarde (Activa)</div>
+<div class="text-xs font-bold text-slate-800">Tarde</div>
 <div class="text-[11px] font-medium text-slate-600">12:00 – 17:00</div>
 </div>
 </div>
-<i class="fa-solid fa-circle-check text-primary text-sm"></i>
 </div>
 <div class="border border-slate-200 rounded-xl p-3 hover:border-primary cursor-pointer transition-all bg-white flex items-center gap-3">
 <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
@@ -1054,11 +1053,44 @@ document.addEventListener('DOMContentLoaded', function () {
       if(i===2) dateInput.focus();
       updatePublishButton();
     });});
-    dateInput.addEventListener('change',function(){selectedDate=dateInput.value||'otra fecha';updatePublishButton();});
+    var dateError = make('p','mt-1.5 text-xs font-semibold text-red-600 hidden');
+    dateError.id='vr-date-error'; dateError.setAttribute('role','alert'); dateError.textContent='Elige una fecha en el calendario para publicar.';
+    dateInput.after(dateError);
+    function needsDate(){ return selectedDate==='otra fecha' && !dateInput.value; }
+    function setDateError(show){
+      dateError.classList.toggle('hidden',!show);
+      dateInput.classList.toggle('border-red-500',show); dateInput.classList.toggle('border-slate-300',!show);
+      if(show){dateInput.setAttribute('aria-invalid','true');dateInput.setAttribute('aria-describedby','vr-date-error');}
+      else{dateInput.removeAttribute('aria-invalid');dateInput.removeAttribute('aria-describedby');}
+    }
+    dateInput.addEventListener('change',function(){setDateError(false);updatePublishButton();});
+    dateCards.forEach(function(card,i){ if(i!==2) card.addEventListener('click',function(){setDateError(false);}); });
+    window.addEventListener('click',function(e){
+      var go=e.target.closest && e.target.closest('[data-go^="INT-15.html"]');
+      if(!go || !needsDate()) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      setDateError(true); dateInput.scrollIntoView({block:'center'}); dateInput.focus();
+    }, true);
     var timeCards = grids[1] ? Array.from(grids[1].children) : [];
+    function markTime(card){
+      timeCards.forEach(function(c){
+        var on=c===card;
+        c.classList.toggle('border-2',on); c.classList.toggle('border-primary',on); c.classList.toggle('bg-surface-subtle',on);
+        c.classList.toggle('border',!on); c.classList.toggle('border-slate-200',!on); c.classList.toggle('bg-white',!on);
+        c.classList.add('justify-between'); c.classList.remove('gap-3');
+        c.setAttribute('aria-pressed',on?'true':'false');
+        var title=c.querySelector('.text-xs.font-bold');
+        if(title){title.classList.toggle('text-primary',on);title.classList.toggle('text-slate-800',!on);}
+        var check=c.querySelector(':scope > .fa-circle-check');
+        if(on && !check){check=document.createElement('i');check.className='fa-solid fa-circle-check text-primary text-sm';check.setAttribute('aria-hidden','true');c.appendChild(check);}
+        if(!on && check) check.remove();
+      });
+    }
+    timeCards.forEach(function(c){ var inner=c.firstElementChild; if(!(inner && inner.querySelector('.text-xs.font-bold'))){ var wrap=document.createElement('div'); wrap.className='flex items-center gap-3'; while(c.firstChild) wrap.appendChild(c.firstChild); c.appendChild(wrap);} });
+    var initialTime=timeCards.find(function(c){return c.classList.contains('border-primary');});
+    if(initialTime) markTime(initialTime);
     selectable(timeCards,function(card){
-      timeCards.forEach(function(c){c.classList.remove('border-2','border-primary','bg-surface-subtle');c.classList.add('border','border-slate-200','bg-white');});
-      card.classList.remove('border','border-slate-200','bg-white');card.classList.add('border-2','border-primary','bg-surface-subtle');
+      markTime(card);
       selectedTime=card.innerText.replace(/\s+/g,' ').trim();updatePublishButton();
     });
     var budgetCards = grids[2] ? Array.from(grids[2].children) : [];
