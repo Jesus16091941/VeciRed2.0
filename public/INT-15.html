@@ -64,12 +64,14 @@
         Tu encargo ya está visible para los maestros y profesionales verificados de tu sector en <strong class="text-on-surface font-semibold">Santiago Centro y Barrio Lastarria</strong>.
       </p>
 <!-- Live Broadcast Badge -->
-<div class="inline-flex items-center gap-space-xs bg-surface-container-low px-space-md py-2 rounded-full">
-<span class="material-symbols-outlined text-secondary text-[18px] animate-pulse">notifications_active</span>
-<span class="font-label-md text-label-md text-on-surface">
+<div class="inline-flex flex-col sm:flex-row items-center gap-1 sm:gap-space-xs bg-surface-container-low px-space-md py-3 sm:py-2 rounded-2xl sm:rounded-full text-center">
+<span class="inline-flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-secondary text-[18px] animate-pulse" aria-hidden="true">notifications_active</span>
+<span id="vr-notify-text" class="font-label-md text-label-md text-on-surface">
           Notificando a <strong class="text-secondary font-bold" id="counter-tecnicos">14</strong> técnicos disponibles en tu cuadrante
         </span>
-<span class="w-1.5 h-1.5 rounded-full bg-outline-variant mx-space-2xs"></span>
+</span>
+<span class="hidden sm:block w-1.5 h-1.5 rounded-full bg-outline-variant mx-space-2xs" aria-hidden="true"></span>
 <span class="font-label-md text-label-md text-on-surface-variant">Tiempo estimado de 1ª respuesta: <strong class="text-on-surface font-semibold">~8 min</strong></span>
 </div>
 </div>
@@ -307,7 +309,9 @@
       const counterTecnicos = document.getElementById('counter-tecnicos');
       
       // Debe coincidir con las propuestas de demostración que lista INT-18 ("Todas las propuestas (3)").
-      const DEMO_PROPOSALS = 3;
+      // En una solicitud dirigida solo responde el profesional elegido.
+      const isDirected = new URLSearchParams(location.search).get('destino') === 'specific';
+      const DEMO_PROPOSALS = isDirected ? 1 : 3;
       [4000, 8000, 12000].slice(0, DEMO_PROPOSALS).forEach((delay, index) => {
         setTimeout(() => {
           if (countEl) countEl.innerText = index + 1;
@@ -599,7 +603,7 @@
   var mode=params.get('destino')||(profileId?'specific':'general');
   var people={'seed-t-roberto':'Roberto Díaz','seed-t-lucia':'Lucía Muñoz','seed-t-carlosv':'Carlos Vargas','seed-t-carlost':'Carlos Torres','seed-t-andresp':'Andrés Pizarro','seed-t-juan':'Juan Camilo Ramírez','seed-t-luisa':'Luisa María Mendoza','seed-t-valentina':'Valentina Rivas','mateo-s':'Mateo S.','seed-e-hernan':'Hernán Soto','seed-e-marta':'Marta Leiva','seed-e-jorge':'Jorge Contreras'};
   var heading=Array.from(document.querySelectorAll('h2,h3')).find(function(el){return /Buscando técnicos verificados cerca de tu ubicación/i.test(el.textContent);});
-  var notice=Array.from(document.querySelectorAll('span,p')).find(function(el){return /técnicos disponibles en tu cuadrante/i.test(el.textContent);});
+  var notice=document.getElementById('vr-notify-text');
   if(mode==='specific' && people[profileId]){
     if(heading) heading.textContent='Solicitud dirigida a '+people[profileId];
     if(notice) notice.textContent='Solicitud dirigida a '+people[profileId]+'; no se enviará como una solicitud general.';
