@@ -758,6 +758,8 @@
 
   /* Navegador flotante de pantallas */
   function buildScreenNav() {
+    // Entrega final: el navegador del prototipo (INT-xx ‹ ›) queda desactivado en todas las páginas.
+    return;
     if (PAGE === 'index') return;
     var index = -1;
     for (var i = 0; i < SCREENS.length; i++) if (SCREENS[i][0] === PAGE) index = i;

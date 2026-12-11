@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
 
 export default function Page() {
-  redirect('/index.html')
+  redirect('/INT-01.html')
 }
