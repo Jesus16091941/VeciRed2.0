@@ -185,7 +185,13 @@ html.vr-scroll-show {
   .vr-screen-nav__current span { display: none; }
   .vr-screen-nav { transition: transform 0.2s ease, opacity 0.2s ease; }
   .vr-screen-nav--hidden { transform: translateY(calc(100% + 16px)); opacity: 0; pointer-events: none; }
-}
+  }
+  /* En pantallas muy angostas los tres botones de la barra de INT-08 se reparten el ancho para que ninguno quede cortado. */
+  @media (max-width: 380px) {
+  .vr-action-bar { padding-left: 12px !important; padding-right: 12px !important; }
+  .vr-action-bar button { flex: 1 1 0; min-width: 0; padding-left: 6px !important; padding-right: 6px !important; justify-content: center; text-align: center; }
+  .vr-action-bar button .material-symbols-outlined { display: none; }
+  }
 @media (max-width: 640px) and (prefers-reduced-motion: reduce) {
   .vr-screen-nav { transition: none; }
 }
