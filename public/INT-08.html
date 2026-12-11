@@ -267,8 +267,8 @@
 </div>
 <!-- Add Tag Input -->
 <div class="flex items-center gap-space-sm pt-space-xs">
-<input class="flex-1 h-11 px-space-md bg-surface-container-lowest text-primary rounded-lg font-body-md text-body-md shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-container" placeholder="Escribe otra especialidad (ej. Instalación de tinas de hidromasaje)..." type="text"/>
-<button class="h-11 px-space-md bg-surface-container-high text-primary hover:bg-surface-variant font-label-md text-label-md rounded-lg flex items-center gap-1 shadow-sm transition-colors" type="button">
+<input id="tag-input" aria-label="Nueva especialidad" maxlength="60" class="flex-1 min-w-0 h-11 px-space-md bg-surface-container-lowest text-primary rounded-lg font-body-md text-body-md shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-container" placeholder="Escribe otra especialidad (ej. Instalación de tinas de hidromasaje)..." type="text"/>
+<button id="tag-add" class="shrink-0 h-11 px-space-md bg-surface-container-high text-primary hover:bg-surface-variant font-label-md text-label-md rounded-lg flex items-center gap-1 shadow-sm transition-colors" type="button">
 <span class="material-symbols-outlined text-[18px]">add</span>
               Agregar
             </button>
@@ -539,6 +539,59 @@
       }
     });
   }
+
+  (() => {
+    const tagsContainer = document.getElementById('tags-container');
+    const tagInput = document.getElementById('tag-input');
+    const tagAdd = document.getElementById('tag-add');
+    if (!tagsContainer || !tagInput || !tagAdd) return;
+
+    const chipClass = 'inline-flex items-center gap-space-xs bg-surface-container text-on-surface px-space-sm py-1.5 rounded-full font-label-md text-label-md transition-colors hover:bg-surface-container-high';
+    const removeClass = 'text-outline hover:text-error flex items-center';
+
+    const tagLabels = () => [...tagsContainer.children].map((chip) => chip.firstElementChild.textContent.trim().toLowerCase());
+
+    tagsContainer.querySelectorAll(':scope > span > button').forEach((btn) => {
+      btn.setAttribute('aria-label', `Eliminar ${btn.previousElementSibling.textContent.trim()}`);
+    });
+
+    const addTag = () => {
+      const value = tagInput.value.replace(/\s+/g, ' ').trim().slice(0, 60);
+      if (!value) { tagInput.focus(); return; }
+      if (tagLabels().includes(value.toLowerCase())) { tagInput.select(); return; }
+
+      const chip = document.createElement('span');
+      chip.className = chipClass;
+      const label = document.createElement('span');
+      label.textContent = value;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = removeClass;
+      remove.setAttribute('aria-label', `Eliminar ${value}`);
+      const icon = document.createElement('span');
+      icon.className = 'material-symbols-outlined text-[15px]';
+      icon.textContent = 'close';
+      remove.appendChild(icon);
+      chip.append(label, remove);
+      tagsContainer.appendChild(chip);
+
+      tagInput.value = '';
+      tagInput.focus();
+    };
+
+    tagAdd.addEventListener('click', addTag);
+    tagInput.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+      e.preventDefault();
+      addTag();
+    });
+
+    tagsContainer.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn || !tagsContainer.contains(btn)) return;
+      btn.closest('#tags-container > span')?.remove();
+    });
+  })();
 </script>
 </div></main><footer class="w-full bg-surface-container-lowest border-t border-outline-variant/40 py-space-xl"><div class="max-w-container-max mx-auto px-space-lg flex flex-col md:flex-row items-center justify-between gap-space-md"><div class="flex items-center gap-space-sm"><span class="font-body-sm text-body-sm text-on-surface-variant">© 2026 VeciRed Marketplace. Conexión local confiable.</span></div><nav class="flex flex-wrap items-center justify-center gap-space-md" data-active-classes="text-on-surface font-semibold"><a class="font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface transition-colors" data-path="terminos-de-servicio" href="INT-00-teryser.html">Términos de Servicio</a><a class="font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface transition-colors" data-path="politica-de-privacidad" href="INT-00-poldepri.html">Política de Privacidad</a><a class="font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface transition-colors" data-path="proteccion-de-datos" href="INT-00-prodeda.html">Protección de Datos</a><a class="font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface transition-colors" data-path="centro-de-ayuda" href="INT-00-cendeayu.html">Centro de Ayuda</a></nav></div></footer>
 
