@@ -173,6 +173,29 @@ html.vr-scroll-show {
 
 @media print { .vr-screen-nav, .vr-toast-host { display: none; } }
 
+/* En móviles el navegador flotante se compacta y se reserva espacio al final de la página para que no tape contenido */
+@media (max-width: 640px) {
+  html { scroll-padding-bottom: 72px; }
+  body:has(> .vr-screen-nav) { padding-bottom: 64px; }
+  .vr-screen-nav { left: 8px; bottom: 8px; padding: 2px; }
+  /* Pantallas con barra de acciones fija abajo (INT-08): el navegador se ubica sobre ella. */
+  body:has(.vr-action-bar) .vr-screen-nav { bottom: 144px; }
+  .vr-screen-nav__btn { width: 28px; height: 28px; font-size: 18px; }
+  .vr-screen-nav__current { padding: 2px 6px; }
+  .vr-screen-nav__current span { display: none; }
+  .vr-screen-nav { transition: transform 0.2s ease, opacity 0.2s ease; }
+  .vr-screen-nav--hidden { transform: translateY(calc(100% + 16px)); opacity: 0; pointer-events: none; }
+  }
+  /* En pantallas muy angostas los tres botones de la barra de INT-08 se reparten el ancho para que ninguno quede cortado. */
+  @media (max-width: 380px) {
+  .vr-action-bar { padding-left: 12px !important; padding-right: 12px !important; }
+  .vr-action-bar button { flex: 1 1 0; min-width: 0; padding-left: 6px !important; padding-right: 6px !important; justify-content: center; text-align: center; }
+  .vr-action-bar button .material-symbols-outlined { display: none; }
+  }
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) {
+  .vr-screen-nav { transition: none; }
+}
+
 /* Chat de soporte */
 .vr-chat {
   position: fixed;
