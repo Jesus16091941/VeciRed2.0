@@ -178,6 +178,8 @@ html.vr-scroll-show {
   html { scroll-padding-bottom: 72px; }
   body:has(> .vr-screen-nav) { padding-bottom: 64px; }
   .vr-screen-nav { left: 8px; bottom: 8px; padding: 2px; }
+  /* Pantallas con barra de acciones fija abajo (INT-08): el navegador se ubica sobre ella. */
+  body:has(.vr-action-bar) .vr-screen-nav { bottom: 144px; }
   .vr-screen-nav__btn { width: 28px; height: 28px; font-size: 18px; }
   .vr-screen-nav__current { padding: 2px 6px; }
   .vr-screen-nav__current span { display: none; }
