@@ -669,7 +669,7 @@ document.addEventListener('DOMContentLoaded', function () {
       return '<div class="p-space-sm rounded-lg bg-surface-container-low border border-outline-variant/30 flex items-start gap-space-xs"><span class="material-symbols-outlined text-secondary text-[20px]">' + profile.icon + '</span><p class="font-body-sm text-body-sm text-on-surface-variant">' + item.replace(/[&<>"]/g, function (ch) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]); }) + '</p></div>';
     }).join('');
   }
-  var rating = document.querySelector('aside .text-headline-lg');
+  var rating = document.querySelector('aside div.text-headline-lg');
   if (rating) rating.textContent = profile.rating;
   var reviewLabel = Array.from(document.querySelectorAll('aside span')).find(function (el) { return /reseñas locales/.test(el.textContent); });
   if (reviewLabel) reviewLabel.textContent = profile.reviews + ' reseñas locales';
@@ -744,7 +744,7 @@ document.addEventListener('DOMContentLoaded', function () {
       article.innerHTML = '<div class="flex items-start justify-between gap-3"><div class="flex items-center gap-space-sm"><div class="w-10 h-10 rounded-full bg-secondary/10 text-secondary font-bold flex items-center justify-center font-label-md">' + esc(initials) + '</div><div><h4 class="font-label-md text-label-md font-bold text-primary">Vecino/a de VeciRed</h4><span class="font-body-sm text-body-sm text-on-surface-variant">Evaluación verificada · #' + esc(review.request || 'VECI') + '</span></div></div><div class="flex flex-col items-end">' + stars(review.overall) + '<span class="text-label-sm text-outline text-[11px] mt-0.5">' + esc(date) + '</span></div></div>' + details + comment + tags + photos + '<div class="mt-space-sm text-[11px] font-semibold text-secondary">Evaluación publicada desde VeciRed</div>';
       list.insertBefore(article, list.firstChild);
     });
-    var baseRatingLabel = document.querySelector('aside .text-headline-lg');
+    var baseRatingLabel = document.querySelector('aside div.text-headline-lg');
     var baseCountLabel = Array.from(document.querySelectorAll('aside span')).find(function (el) { return /reseñas locales/.test(el.textContent); });
     var baseRating = parseFloat(baseRatingLabel ? baseRatingLabel.textContent : '0') || 0;
     var baseCount = parseInt(baseCountLabel ? baseCountLabel.textContent : '0', 10) || 0;
