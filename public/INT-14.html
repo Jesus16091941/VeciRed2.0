@@ -1213,8 +1213,9 @@ document.addEventListener('DOMContentLoaded', function () {
       var p = destination.searchParams;
       var selected = routeMode === 'specific' ? selectedProfessional() : null;
       var directoryId = selected && professionalSelect ? professionalSelect.value : '';
+      var editingId = params.get('editar') || '';
       var record = {
-        id: 'VECI-' + Date.now().toString(36).toUpperCase(),
+        id: editingId || ('VECI-' + Date.now().toString(36).toUpperCase()),
         createdAt: new Date().toISOString(),
         status: 'pendiente',
         destino: selected ? 'specific' : 'general',
@@ -1234,8 +1235,13 @@ document.addEventListener('DOMContentLoaded', function () {
       var key = 'vecired:agenda:requests:v1';
       var all = JSON.parse(localStorage.getItem(key) || '[]');
       if (!Array.isArray(all)) all = [];
+      all = all.filter(function (r) { return !r || r.id !== record.id; });
       all.unshift(record);
       localStorage.setItem(key, JSON.stringify(all.slice(0, 100)));
+      destination.searchParams.set('solicitud', record.id);
+      var withId = destination.pathname.split('/').pop() + destination.search;
+      clicked.setAttribute('data-go', withId);
+      clicked.setAttribute('href', withId);
     } catch (saveError) {
       console.warn('No se pudo guardar la solicitud en la agenda local.', saveError);
     }
@@ -1285,6 +1291,69 @@ document.addEventListener('DOMContentLoaded', function () {
   updateCounter();
   refreshCategory();
   updatePublishButton();
+});
+</script>
+
+<script id="vr-restore-request-from-int15">
+// Al volver desde INT-15 con «Modificar detalles», reconstruye el formulario con lo que el vecino ya ingresó.
+document.addEventListener('DOMContentLoaded', function () {
+  var params = new URLSearchParams(window.location.search);
+  var editId = params.get('editar');
+  if (!editId) return;
+  var record = null;
+  try {
+    var all = JSON.parse(localStorage.getItem('vecired:agenda:requests:v1') || '[]');
+    if (Array.isArray(all)) record = all.find(function (r) { return r && r.id === editId; }) || null;
+  } catch (e) { record = null; }
+  function value(key) { var v = params.get(key); return v !== null && v !== '' ? v : (record && record[key] ? String(record[key]) : ''); }
+  function norm(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+
+  var textarea = document.getElementById('serviceDescription');
+  if (textarea && record && record.descripcion && record.descripcion !== 'Solicitud de servicio sin descripción adicional.') {
+    textarea.value = record.descripcion;
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  var urgency = document.getElementById('urgencyToggle');
+  if (urgency && record && urgency.checked !== !!record.urgente) {
+    urgency.checked = !!record.urgente;
+    urgency.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  var heading = Array.from(document.querySelectorAll('h2')).find(function (h) { return /Disponibilidad y Presupuesto Estimado/i.test(h.textContent); });
+  var section = heading ? heading.closest('section') : null;
+  if (section) {
+    var grids = section.querySelectorAll('.grid');
+    var fecha = value('fecha');
+    var dateCards = grids[0] ? Array.from(grids[0].querySelectorAll('button')) : [];
+    var isoDate = /^\d{4}-\d{2}-\d{2}$/.test(fecha);
+    var dateIndex = fecha === 'hoy' ? 0 : fecha === 'mañana' ? 1 : (isoDate || fecha === 'otra fecha') ? 2 : -1;
+    if (dateCards[dateIndex]) {
+      dateCards[dateIndex].click();
+      var dateInput = grids[0].nextElementSibling;
+      if (isoDate && dateInput && dateInput.type === 'date') {
+        dateInput.value = fecha;
+        dateInput.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    }
+    var franja = norm(value('franja')).split(' ')[0];
+    var timeCards = grids[1] ? Array.from(grids[1].children) : [];
+    var timeCard = franja && timeCards.find(function (c) { return norm(c.innerText).indexOf(franja) === 0; });
+    if (timeCard) timeCard.click();
+    var budget = norm(value('presupuesto'));
+    var budgetCards = grids[2] ? Array.from(grids[2].children) : [];
+    var budgetCard = budget && budgetCards.find(function (c) {
+      var m = norm(c.innerText).match(/ajuste menor|reparación media|cotización libre|trabajo mayor/);
+      return m && budget.indexOf(m[0]) !== -1;
+    });
+    if (budgetCard) budgetCard.click();
+  }
+
+  var radio = value('radio');
+  var radiusButton = radio && document.querySelector('[data-vr-set-radius="' + radio.replace(/[^0-9]/g, '') + '"]');
+  if (radiusButton) radiusButton.click();
+  window.scrollTo(0, 0);
 });
 </script>
 
