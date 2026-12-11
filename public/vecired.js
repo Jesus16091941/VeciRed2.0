@@ -746,6 +746,21 @@
     });
     document.addEventListener('click', function (e) { if (!nav.contains(e.target)) close(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+
+    // En móviles se oculta al bajar y reaparece al subir o al detener el desplazamiento
+    var mobile = window.matchMedia ? window.matchMedia('(max-width: 640px)') : null;
+    var lastY = window.scrollY;
+    var idleTimer = null;
+    var show = function () { nav.classList.remove('vr-screen-nav--hidden'); };
+    window.addEventListener('scroll', function () {
+      var y = window.scrollY;
+      if (!mobile || !mobile.matches || !list.hasAttribute('hidden') || nav.contains(document.activeElement)) { lastY = y; show(); return; }
+      if (y > lastY + 4 && y > 80) nav.classList.add('vr-screen-nav--hidden');
+      else if (y < lastY - 4) show();
+      lastY = y;
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(show, 600);
+    }, { passive: true });
   }
 
   /* Estado local de formularios (se conserva al cambiar de pantalla) */
@@ -829,7 +844,8 @@
   function useFallback(reason) {
     var loc = Object.assign({}, SANTIAGO_CENTRO, { reason: reason });
     setLocation(loc);
-    if (reason !== 'desktop' && !store.get('fallback-notice')) {
+    var hasMap = PAGE === 'INT-11' || PAGE === 'INT-12';
+    if (hasMap && reason !== 'desktop' && !store.get('fallback-notice')) {
       store.set('fallback-notice', true);
       toast('No pudimos usar tu GPS. Mostrando el mapa en Santiago Centro.');
     }

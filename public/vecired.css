@@ -181,6 +181,11 @@ html.vr-scroll-show {
   .vr-screen-nav__btn { width: 28px; height: 28px; font-size: 18px; }
   .vr-screen-nav__current { padding: 2px 6px; }
   .vr-screen-nav__current span { display: none; }
+  .vr-screen-nav { transition: transform 0.2s ease, opacity 0.2s ease; }
+  .vr-screen-nav--hidden { transform: translateY(calc(100% + 16px)); opacity: 0; pointer-events: none; }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) {
+  .vr-screen-nav { transition: none; }
 }
 
 /* Chat de soporte */
