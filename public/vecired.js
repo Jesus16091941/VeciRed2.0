@@ -58,7 +58,15 @@
     }
   };
 
-  var API_BASE = 'https://vecired20-production.up.railway.app';
+  /*
+   * Backend según el dominio: solo el dominio de producción de Vercel usa Railway
+   * producción. Previews de Vercel, localhost y cualquier otro origen usan staging,
+   * para que una prueba nunca escriba en la base de datos de producción.
+   */
+  var API_PRODUCCION = 'https://vecired20-production.up.railway.app';
+  var API_STAGING = 'https://vecired20-staging-int08.up.railway.app';
+  var DOMINIOS_PRODUCCION = ['veci-red2-0.vercel.app'];
+  var API_BASE = DOMINIOS_PRODUCCION.indexOf(location.hostname) !== -1 ? API_PRODUCCION : API_STAGING;
 
   function clearSessionToken() {
     try { sessionStorage.removeItem('vecired:token'); } catch (e) { /* sin almacenamiento */ }
@@ -213,7 +221,7 @@
 
       // REGISTRO DE VECINOS: utiliza FastAPI y MariaDB.
       if (!isPro) {
-        return fetch('https://vecired20-production.up.railway.app/registro/vecino', {
+        return fetch(API_BASE + '/registro/vecino', {
           
           method: 'POST',
           headers: {
@@ -264,7 +272,7 @@
       }
 
       // REGISTRO DE PROFESIONALES: utiliza FastAPI y MariaDB.
-      return fetch('https://vecired20-production.up.railway.app/registro/profesional', {
+      return fetch(API_BASE + '/registro/profesional', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -305,6 +313,12 @@
               return null;
             }
 
+            // El registro devuelve un token: autoriza a subir archivos solo a este perfil
+            // y deja la sesión iniciada (vive en sessionStorage de esta pestaña).
+            var tokenRegistro = (typeof data.token === 'string' && data.token) ? data.token : null;
+            if (tokenRegistro) store.set('token', tokenRegistro);
+            else clearSessionToken();
+
             // Preparar los archivos del formulario
             var archivos = new FormData();
             var comprobante = form.elements.namedItem('comprobante');
@@ -323,12 +337,14 @@
             // Enviar archivos solamente si hay alguno seleccionado
             var envioArchivos = archivos.has('comprobante') ||
               archivos.has('fotos_trabajos')
-              ? fetch('https://vecired20-production.up.railway.app/profesionales/' +
-                data.id_usuario + '/archivos', {
+              ? fetch(API_BASE + '/profesionales/' +
+                encodeURIComponent(data.id_usuario) + '/archivos', {
                 method: 'POST',
+                // Sin Content-Type: el navegador lo fija con el límite del FormData.
+                headers: tokenRegistro ? { 'Authorization': 'Bearer ' + tokenRegistro } : {},
                 body: archivos
               }).then(function (respuestaArchivos) {
-                return respuestaArchivos.json().then(function (resultado) {
+                return respuestaArchivos.json().catch(function () { return {}; }).then(function (resultado) {
                   if (!respuestaArchivos.ok) {
                     throw new Error(
                       resultado.detail || 'No se pudieron guardar los archivos.'
@@ -339,7 +355,13 @@
               })
               : Promise.resolve();
 
-            return envioArchivos.then(function () {
+            // La cuenta ya existe en MariaDB: si los archivos fallan, se conserva la sesión
+            // y se avisa, en vez de dejar al usuario registrado pero sin sesión.
+            return envioArchivos.catch(function (errorArchivos) {
+              console.error('Error al subir archivos del registro:', errorArchivos);
+              toast('Cuenta creada, pero los archivos no se subieron: ' +
+                (errorArchivos && errorArchivos.message ? errorArchivos.message : 'error desconocido.'));
+            }).then(function () {
               var publicUser = {
                 id: String(data.id_usuario),
                 nombre: data.nombre || field('nombre'),
@@ -400,7 +422,7 @@
         }
 
         // Si no existe localmente, consulta la base de datos mediante FastAPI.
-        return fetch('https://vecired20-production.up.railway.app/login', {
+        return fetch(API_BASE + '/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1578,7 +1600,8 @@
     toast: toast,
     store: store,
     getLocation: function () { return currentLocation; },
-    SANTIAGO_CENTRO: SANTIAGO_CENTRO
+    SANTIAGO_CENTRO: SANTIAGO_CENTRO,
+    API_BASE: API_BASE
   };
 
   function wireScrollbar() {
