@@ -6,7 +6,9 @@
 (function () {
   'use strict';
 
-  var API_BASE = 'https://vecired20-production.up.railway.app';
+  // Producción o staging según el dominio; lo decide vecired.js (se carga antes).
+  var API_BASE = window.VeciRed && window.VeciRed.API_BASE;
+  if (!API_BASE) return;
   var params = new URLSearchParams(window.location.search);
   var profileId = params.get('profile') || '';
   if (!/^\d+$/.test(profileId)) return;

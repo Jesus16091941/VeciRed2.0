@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
+from starlette.concurrency import run_in_threadpool
 
 from database import engine
 
@@ -25,6 +26,13 @@ UPLOAD_DIR = Path(__file__).resolve().parent / "uploads" / "profesionales"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 MAX_FILE_SIZE = 5 * 1024 * 1024  # 5 MB
+
+# Límites de archivos por perfil profesional
+TIPO_COMPROBANTE = "certificado"
+TIPO_FOTO_TRABAJO = "fotografia_trabajo"
+MAX_FOTOS_POR_ENVIO = 6
+MAX_FOTOS_TRABAJO_TOTAL = 12
+MAX_COMPROBANTES_TOTAL = 3
 
 # Orígenes permitidos, separados por comas. Configurable con CORS_ORIGINS.
 CORS_ORIGINS = [
@@ -197,24 +205,30 @@ def token_desde_cabecera(authorization: str | None) -> str | None:
     return token
 
 
-def crear_sesion(id_usuario: int) -> str:
+def crear_sesion(id_usuario: int, conexion=None) -> str:
+    # Con `conexion`, la sesión se crea dentro de esa transacción (p. ej. el
+    # registro): si algo falla después, el token tampoco queda guardado.
     token = secrets.token_urlsafe(32)
-    with engine.begin() as conexion:
-        conexion.execute(
-            text("""
-                INSERT INTO sesiones (id_usuario, token_hash, fecha_expiracion)
-                VALUES (
-                    :id_usuario,
-                    :token_hash,
-                    DATE_ADD(NOW(), INTERVAL :dias DAY)
-                )
-            """),
-            {
-                "id_usuario": id_usuario,
-                "token_hash": hash_token(token),
-                "dias": DURACION_SESION_DIAS
-            }
+    consulta = text("""
+        INSERT INTO sesiones (id_usuario, token_hash, fecha_expiracion)
+        VALUES (
+            :id_usuario,
+            :token_hash,
+            DATE_ADD(NOW(), INTERVAL :dias DAY)
         )
+    """)
+    parametros = {
+        "id_usuario": id_usuario,
+        "token_hash": hash_token(token),
+        "dias": DURACION_SESION_DIAS
+    }
+
+    if conexion is not None:
+        conexion.execute(consulta, parametros)
+    else:
+        with engine.begin() as nueva_conexion:
+            nueva_conexion.execute(consulta, parametros)
+
     return token
 
 
@@ -571,8 +585,13 @@ def registrar_profesional(datos: RegistroProfesional):
                 }
             )
 
+            # 5. Crear la sesión en la misma transacción: el token permite
+            # subir los archivos del registro a este perfil y a ningún otro.
+            token = crear_sesion(id_usuario, conexion)
+
         return {
             "mensaje": "Profesional registrado correctamente",
+            "token": token,
             "id_usuario": id_usuario,
             "nombre": datos.nombre,
             "correo": datos.correo.strip().lower(),
@@ -599,50 +618,47 @@ def registrar_profesional(datos: RegistroProfesional):
 async def subir_archivos_profesional(
     id_usuario: int,
     comprobante: UploadFile | None = File(default=None),
-    fotos_trabajos: list[UploadFile] = File(default=[])
+    fotos_trabajos: list[UploadFile] = File(default=[]),
+    authorization: str | None = Header(default=None)
 ):
+    # 1. Autenticación y propiedad, antes de tocar el disco o la base de datos.
+    #    401: sin token, token inválido, revocado o expirado.
+    #    403: cuenta bloqueada, cuenta no profesional o perfil de otra persona.
+    #    El perfil sale del token, nunca de la URL.
+    sesion = await run_in_threadpool(profesional_desde_token, authorization)
+
+    if sesion["id_usuario"] != id_usuario:
+        raise HTTPException(
+            status_code=403,
+            detail="No puedes subir archivos a otro perfil"
+        )
+
+    id_perfil = sesion["id_perfil_profesional"]
     archivos_guardados = []
 
     try:
-        # 1. Buscar el perfil profesional
-        with engine.connect() as conexion:
-            perfil = conexion.execute(
-                text("""
-                    SELECT id_perfil_profesional
-                    FROM perfiles_profesional
-                    WHERE id_usuario = :id_usuario
-                """),
-                {"id_usuario": id_usuario}
-            ).mappings().first()
-
-        if not perfil:
-            raise HTTPException(
-                status_code=404,
-                detail="No se encontró el perfil profesional"
-            )
-
-        # 2. Comprobar cantidad de fotografías
-        if len(fotos_trabajos) > 6:
+        # 2. Comprobar cantidad de fotografías por envío
+        if len(fotos_trabajos) > MAX_FOTOS_POR_ENVIO:
             raise HTTPException(
                 status_code=400,
-                detail="Solo se permiten 6 fotografías"
+                detail=f"Solo se permiten {MAX_FOTOS_POR_ENVIO} fotografías por envío"
             )
 
         archivos = []
 
         if comprobante:
-            archivos.append((comprobante, "certificado"))
+            archivos.append((comprobante, TIPO_COMPROBANTE))
 
         for foto in fotos_trabajos:
-            archivos.append((foto, "fotografia_trabajo"))
+            archivos.append((foto, TIPO_FOTO_TRABAJO))
 
-        registros = []
+        # 3. Validar todos los archivos en memoria (nada se escribe todavía)
+        validados = []
 
-        # 3. Validar y guardar archivos
         for archivo, tipo in archivos:
             extension = Path(archivo.filename or "").suffix.lower()
 
-            if tipo == "certificado":
+            if tipo == TIPO_COMPROBANTE:
                 extensiones = [".pdf", ".jpg", ".jpeg", ".png"]
             else:
                 extensiones = [".jpg", ".jpeg", ".png"]
@@ -667,45 +683,29 @@ async def subir_archivos_profesional(
                     detail="No se permiten archivos vacíos"
                 )
 
-            nombre_guardado = f"{uuid.uuid4().hex}{extension}"
-            ruta_archivo = UPLOAD_DIR / nombre_guardado
-
-            with open(ruta_archivo, "wb") as destino:
-                destino.write(contenido)
-
-            archivos_guardados.append(ruta_archivo)
-
-            registros.append({
-                "tipo": tipo,
-                "nombre": archivo.filename,
-                "ruta": f"uploads/profesionales/{nombre_guardado}"
-            })
-
-        # 4. Registrar los archivos en MariaDB
-        with engine.begin() as conexion:
-            for registro in registros:
-                conexion.execute(
-                    text("""
-                        INSERT INTO archivos_profesional (
-                            id_perfil_profesional,
-                            tipo_archivo,
-                            nombre_archivo,
-                            ruta_archivo
-                        )
-                        VALUES (
-                            :id_perfil,
-                            :tipo,
-                            :nombre,
-                            :ruta
-                        )
-                    """),
-                    {
-                        "id_perfil": perfil["id_perfil_profesional"],
-                        "tipo": registro["tipo"],
-                        "nombre": registro["nombre"],
-                        "ruta": registro["ruta"]
-                    }
+            # El contenido real debe coincidir con la extensión declarada.
+            if not contenido.startswith(FIRMAS_SUBIDA[extension]):
+                raise HTTPException(
+                    status_code=400,
+                    detail="El contenido del archivo no coincide con su formato"
                 )
+
+            validados.append((archivo.filename, tipo, extension, contenido))
+
+        nuevos_por_tipo = {TIPO_COMPROBANTE: 0, TIPO_FOTO_TRABAJO: 0}
+        for _, tipo, _, _ in validados:
+            nuevos_por_tipo[tipo] += 1
+
+        # 4. Comprobar límites, guardar en disco y registrar en MariaDB, todo
+        #    dentro de una transacción. FOR UPDATE bloquea la fila del perfil
+        #    para que dos envíos simultáneos no superen el límite total.
+        registros = await run_in_threadpool(
+            guardar_archivos_profesional,
+            id_perfil,
+            validados,
+            nuevos_por_tipo,
+            archivos_guardados
+        )
 
         return {
             "mensaje": "Archivos guardados correctamente",
@@ -728,6 +728,108 @@ async def subir_archivos_profesional(
             status_code=500,
             detail="No se pudieron guardar los archivos"
         ) from error
+
+
+def guardar_archivos_profesional(
+    id_perfil: int,
+    validados: list,
+    nuevos_por_tipo: dict,
+    archivos_guardados: list
+) -> list[dict]:
+    # Si cualquier paso falla, la transacción se revierte y quien llama borra
+    # los archivos ya escritos (`archivos_guardados`).
+    registros = []
+
+    with engine.begin() as conexion:
+        conexion.execute(
+            text("""
+                SELECT id_perfil_profesional
+                FROM perfiles_profesional
+                WHERE id_perfil_profesional = :id_perfil
+                FOR UPDATE
+            """),
+            {"id_perfil": id_perfil}
+        )
+
+        existentes = {
+            fila["tipo_archivo"]: fila["cantidad"]
+            for fila in conexion.execute(
+                text("""
+                    SELECT tipo_archivo, COUNT(*) AS cantidad
+                    FROM archivos_profesional
+                    WHERE id_perfil_profesional = :id_perfil
+                        AND tipo_archivo IN (:comprobante, :foto)
+                    GROUP BY tipo_archivo
+                """),
+                {
+                    "id_perfil": id_perfil,
+                    "comprobante": TIPO_COMPROBANTE,
+                    "foto": TIPO_FOTO_TRABAJO
+                }
+            ).mappings()
+        }
+
+        total_fotos = existentes.get(TIPO_FOTO_TRABAJO, 0) + nuevos_por_tipo[TIPO_FOTO_TRABAJO]
+        if total_fotos > MAX_FOTOS_TRABAJO_TOTAL:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Cada perfil puede tener como máximo {MAX_FOTOS_TRABAJO_TOTAL} "
+                    "fotografías de trabajos"
+                )
+            )
+
+        total_comprobantes = existentes.get(TIPO_COMPROBANTE, 0) + nuevos_por_tipo[TIPO_COMPROBANTE]
+        if total_comprobantes > MAX_COMPROBANTES_TOTAL:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Cada perfil puede tener como máximo {MAX_COMPROBANTES_TOTAL} "
+                    "comprobantes"
+                )
+            )
+
+        for nombre_original, tipo, extension, contenido in validados:
+            nombre_guardado = f"{uuid.uuid4().hex}{extension}"
+            ruta_archivo = UPLOAD_DIR / nombre_guardado
+
+            with open(ruta_archivo, "wb") as destino:
+                destino.write(contenido)
+
+            archivos_guardados.append(ruta_archivo)
+
+            registro = {
+                "tipo": tipo,
+                "nombre": nombre_original,
+                "ruta": f"uploads/profesionales/{nombre_guardado}"
+            }
+
+            conexion.execute(
+                text("""
+                    INSERT INTO archivos_profesional (
+                        id_perfil_profesional,
+                        tipo_archivo,
+                        nombre_archivo,
+                        ruta_archivo
+                    )
+                    VALUES (
+                        :id_perfil,
+                        :tipo,
+                        :nombre,
+                        :ruta
+                    )
+                """),
+                {
+                    "id_perfil": id_perfil,
+                    "tipo": registro["tipo"],
+                    "nombre": registro["nombre"],
+                    "ruta": registro["ruta"]
+                }
+            )
+
+            registros.append(registro)
+
+    return registros
 
 
 @app.post("/login")
@@ -1012,6 +1114,8 @@ FIRMAS_IMAGEN = {
     ".jpg": (b"\xff\xd8\xff",),
     ".jpeg": (b"\xff\xd8\xff",),
 }
+# Firmas aceptadas al subir: las imágenes de arriba más PDF para comprobantes.
+FIRMAS_SUBIDA = {**FIRMAS_IMAGEN, ".pdf": (b"%PDF-",)}
 TIPOS_IMAGEN = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
 
 

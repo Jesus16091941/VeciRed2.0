@@ -11,14 +11,15 @@
 (function () {
   'use strict';
 
-  var API_BASE = 'https://vecired20-production.up.railway.app';
   var PERFIL_PATH = '/profesionales/me/perfil';
   var RADIOS_PERMITIDOS = [3, 5, 8, 10];
   var LIMITES = { alias: 100, descripcion: 600, etiqueta: 40, etiquetas: 15, tarifaMax: 5000000 };
   var ESTADOS_VERIFICADOS = ['verificado', 'validado', 'aprobado'];
 
   var VR = window.VeciRed;
-  if (!VR) return;
+  if (!VR || !VR.API_BASE) return;
+  // Producción o staging según el dominio; lo decide vecired.js.
+  var API_BASE = VR.API_BASE;
 
   var $ = function (id) { return document.getElementById(id); };
 
